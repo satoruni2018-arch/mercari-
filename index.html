@@ -1,0 +1,550 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="売上管理">
+  <title>メルカリ売上管理</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    body { background: #0f0f0f; color: #f0f0f0; font-family: 'Hiragino Sans','Noto Sans JP',sans-serif; min-height:100vh; padding-bottom:80px; }
+    #header { background: linear-gradient(135deg,#e8003d 0%,#ff4d6d 60%,#c9002e 100%); padding:52px 20px 16px; position:sticky; top:0; z-index:100; box-shadow:0 4px 24px rgba(232,0,61,0.4); }
+    #header-inner { max-width:560px; margin:0 auto; display:flex; align-items:center; gap:12px; }
+    #header-icon { width:36px; height:36px; border-radius:50%; background:rgba(255,255,255,0.2); display:flex; align-items:center; justify-content:center; font-size:18px; }
+    #header h1 { font-size:18px; font-weight:700; }
+    #header p { font-size:11px; opacity:0.8; }
+    #sync-bar { max-width:560px; margin:0 auto; display:flex; align-items:center; gap:8px; margin-top:8px; }
+    #sync-status { font-size:11px; opacity:0.85; flex:1; }
+    #sync-btn { border:none; background:rgba(255,255,255,0.2); color:#fff; border-radius:20px; padding:4px 12px; font-size:11px; cursor:pointer; font-family:inherit; }
+    .container { max-width:560px; margin:0 auto; padding:0 16px; }
+
+    /* Cloud setup modal */
+    #cloud-modal { position:fixed; inset:0; background:rgba(0,0,0,0.85); z-index:200; display:flex; align-items:center; justify-content:center; padding:20px; }
+    #cloud-modal.hidden { display:none; }
+    #cloud-box { background:#1a1a1a; border-radius:20px; padding:24px; width:100%; max-width:380px; border:1.5px solid #333; }
+    #cloud-box h2 { font-size:17px; margin-bottom:8px; }
+    #cloud-box p { font-size:13px; color:#888; margin-bottom:20px; line-height:1.6; }
+    .cloud-input { background:#111; border:1.5px solid #333; border-radius:10px; color:#f0f0f0; font-size:15px; padding:12px 14px; width:100%; outline:none; font-family:inherit; margin-bottom:10px; }
+    .cloud-input::placeholder { color:#555; }
+    .btn-red { width:100%; padding:13px; border-radius:10px; border:none; background:linear-gradient(90deg,#e8003d,#ff4d6d); color:#fff; font-weight:700; font-size:15px; cursor:pointer; font-family:inherit; margin-bottom:8px; }
+    .btn-ghost { width:100%; padding:11px; border-radius:10px; border:1.5px solid #333; background:transparent; color:#888; font-size:13px; cursor:pointer; font-family:inherit; }
+    #cloud-error { color:#ff6b6b; font-size:12px; margin-bottom:8px; display:none; }
+
+    #tabs { display:flex; gap:4px; margin:16px 0 14px; background:#1a1a1a; border-radius:12px; padding:4px; }
+    .tab-btn { flex:1; padding:10px 0; border:none; border-radius:9px; font-size:13px; cursor:pointer; transition:all 0.2s; font-family:inherit; }
+    .tab-btn.active { background:#e8003d; color:#fff; font-weight:700; }
+    .tab-btn:not(.active) { background:transparent; color:#888; }
+
+    #month-selector { display:flex; gap:8px; margin-bottom:14px; align-items:center; }
+    #month-selector select { background:#1a1a1a; border:1.5px solid #2a2a2a; border-radius:10px; color:#f0f0f0; font-size:14px; padding:8px 12px; outline:none; font-family:inherit; }
+    #item-count { font-size:12px; color:#888; margin-left:auto; }
+
+    #cards { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:18px; }
+    .card { background:#1a1a1a; border-radius:14px; padding:14px 16px; border:1px solid #222; }
+    .card-label { font-size:10px; color:#666; margin-bottom:6px; }
+    .card-value { font-weight:700; }
+    .card-value.large { font-size:20px; }
+    .card-value.small { font-size:16px; }
+
+    #form-box { background:#1a1a1a; border-radius:16px; padding:16px; margin-bottom:18px; border:1.5px solid #2a2a2a; }
+    #form-box.editing { border-color:#e8003d; }
+    #form-title { font-size:13px; font-weight:700; margin-bottom:12px; }
+    #form-title.editing { color:#ff4d6d; }
+    .form-row { display:flex; gap:8px; margin-bottom:8px; }
+    .form-input { background:#111; border:1.5px solid #2a2a2a; border-radius:10px; color:#f0f0f0; font-size:14px; padding:10px 12px; outline:none; width:100%; font-family:inherit; }
+    .form-input::placeholder { color:#555; }
+    #profit-preview { font-size:11px; color:#888; padding:2px 0 6px; }
+    #profit-preview span { font-weight:700; }
+    .btn-primary { flex:1; padding:11px 0; border-radius:10px; border:none; background:linear-gradient(90deg,#e8003d,#ff4d6d); color:#fff; font-weight:700; font-size:14px; cursor:pointer; font-family:inherit; }
+    .btn-cancel { padding:11px 16px; border-radius:10px; border:1.5px solid #333; background:transparent; color:#888; font-size:13px; cursor:pointer; font-family:inherit; }
+
+    #empty { text-align:center; color:#444; padding:40px 0; font-size:14px; }
+    #list { display:flex; flex-direction:column; gap:10px; }
+    .list-item { background:#1a1a1a; border-radius:14px; padding:14px 16px; border:1px solid #222; }
+    .item-top { display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:8px; }
+    .item-name { font-weight:700; font-size:14px; flex:1; margin-right:8px; }
+    .item-actions { display:flex; gap:6px; }
+    .icon-btn { border:none; border-radius:8px; padding:6px 8px; cursor:pointer; font-size:13px; }
+    .item-stats { display:flex; gap:14px; flex-wrap:wrap; }
+    .stat-label { font-size:10px; color:#555; }
+    .stat-value { font-size:13px; color:#aaa; }
+    .stat-value.profit-pos { color:#00d68f; font-weight:700; }
+    .stat-value.profit-neg { color:#ff6b6b; font-weight:700; }
+
+    #year-selector { display:flex; gap:8px; margin-bottom:18px; align-items:center; }
+    #year-selector select { background:#1a1a1a; border:1.5px solid #2a2a2a; border-radius:10px; color:#f0f0f0; font-size:14px; padding:8px 12px; outline:none; font-family:inherit; }
+    #year-selector span { font-size:12px; color:#666; }
+    #chart-box { background:#1a1a1a; border-radius:16px; padding:20px; margin-bottom:18px; }
+    #chart-label { font-size:12px; color:#888; margin-bottom:14px; }
+    #chart { display:flex; align-items:flex-end; gap:4px; height:130px; }
+    .bar-col { flex:1; display:flex; flex-direction:column; align-items:center; gap:3px; cursor:pointer; }
+    .bar-val { font-size:8px; }
+    .bar { width:100%; border-radius:4px 4px 0 0; transition:all 0.3s; min-height:4px; }
+    .bar-name { font-size:9px; }
+    #table-box { background:#1a1a1a; border-radius:16px; overflow:hidden; }
+    table { width:100%; border-collapse:collapse; font-size:13px; }
+    thead tr { background:#222; }
+    th { padding:10px 12px; color:#888; font-weight:600; font-size:11px; }
+    th:first-child { text-align:left; }
+    th:not(:first-child) { text-align:right; }
+    tbody tr { border-top:1px solid #222; cursor:pointer; }
+    td { padding:10px 12px; }
+    td:not(:first-child) { text-align:right; }
+    .hidden { display:none !important; }
+    .spinner { display:inline-block; width:12px; height:12px; border:2px solid rgba(255,255,255,0.3); border-top-color:#fff; border-radius:50%; animation:spin 0.7s linear infinite; vertical-align:middle; margin-right:4px; }
+    @keyframes spin { to { transform:rotate(360deg); } }
+  </style>
+</head>
+<body>
+
+<!-- Cloud Setup Modal -->
+<div id="cloud-modal">
+  <div id="cloud-box">
+    <h2>☁️ クラウド同期設定</h2>
+    <p>デバイス間でデータを共有するには、合言葉（パスワード）を設定してください。<br>同じ合言葉を使えば複数デバイスで同期できます。</p>
+    <div id="cloud-error"></div>
+    <input class="cloud-input" id="cloud-key-input" type="text" placeholder="合言葉を入力（例: yamada-mercari）" autocomplete="off">
+    <button class="btn-red" onclick="connectCloud()">この合言葉で同期する</button>
+    <button class="btn-ghost" onclick="useLocal()">同期せずローカルで使う</button>
+  </div>
+</div>
+
+<div id="header">
+  <div id="header-inner">
+    <div id="header-icon">🏷️</div>
+    <div>
+      <h1>メルカリ売上管理</h1>
+      <p>SALES TRACKER</p>
+    </div>
+  </div>
+  <div id="sync-bar">
+    <div id="sync-status">読み込み中...</div>
+    <button id="sync-btn" onclick="manualSync()">🔄 同期</button>
+  </div>
+</div>
+
+<div class="container">
+  <div id="tabs">
+    <button class="tab-btn active" onclick="switchTab('list')">📋 一覧・入力</button>
+    <button class="tab-btn" onclick="switchTab('summary')">📊 月別サマリー</button>
+  </div>
+
+  <!-- LIST TAB -->
+  <div id="tab-list">
+    <div id="month-selector">
+      <select id="sel-year" onchange="render()"></select>
+      <select id="sel-month" onchange="render()">
+        <option value="1">1月</option><option value="2">2月</option><option value="3">3月</option>
+        <option value="4">4月</option><option value="5">5月</option><option value="6">6月</option>
+        <option value="7">7月</option><option value="8">8月</option><option value="9">9月</option>
+        <option value="10">10月</option><option value="11">11月</option><option value="12">12月</option>
+      </select>
+      <span id="item-count"></span>
+    </div>
+    <div id="cards"></div>
+    <div id="form-box">
+      <div id="form-title">＋ 商品を追加</div>
+      <div class="form-row">
+        <input class="form-input" id="f-name" type="text" placeholder="商品名">
+      </div>
+      <div class="form-row">
+        <input class="form-input" id="f-price" type="number" placeholder="売値 (円)" oninput="updatePreview()">
+        <input class="form-input" id="f-cost" type="number" placeholder="仕入れ (円)" oninput="updatePreview()">
+      </div>
+      <div class="form-row">
+        <input class="form-input" id="f-shipping" type="number" placeholder="送料 (円)" oninput="updatePreview()">
+      </div>
+      <div class="form-row">
+        <select class="form-input" id="f-year"></select>
+        <select class="form-input" id="f-month">
+          <option value="1">1月</option><option value="2">2月</option><option value="3">3月</option>
+          <option value="4">4月</option><option value="5">5月</option><option value="6">6月</option>
+          <option value="7">7月</option><option value="8">8月</option><option value="9">9月</option>
+          <option value="10">10月</option><option value="11">11月</option><option value="12">12月</option>
+        </select>
+      </div>
+      <div id="profit-preview"></div>
+      <div class="form-row" style="margin-bottom:0">
+        <button class="btn-primary" id="submit-btn" onclick="handleSubmit()">追加する</button>
+        <button class="btn-cancel hidden" id="cancel-btn" onclick="handleCancel()">キャンセル</button>
+      </div>
+    </div>
+    <div id="empty" class="hidden">この月の売上はまだありません</div>
+    <div id="list"></div>
+  </div>
+
+  <!-- SUMMARY TAB -->
+  <div id="tab-summary" class="hidden">
+    <div id="year-selector">
+      <select id="sum-year" onchange="renderSummary()"></select>
+      <span>年の月別サマリー</span>
+    </div>
+    <div id="chart-box">
+      <div id="chart-label">月別利益</div>
+      <div id="chart"></div>
+    </div>
+    <div id="table-box">
+      <table>
+        <thead><tr><th>月</th><th>件数</th><th>売上</th><th>利益</th></tr></thead>
+        <tbody id="sum-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script>
+const MONTHS = ["1月","2月","3月","4月","5月","6月","7月","8月","9月","10月","11月","12月"];
+const FEE_RATE = 0.10;
+const today = new Date();
+let editId = null;
+let sales = [];
+let cloudKey = null; // storage key for cloud sync
+let isSyncing = false;
+
+// ─── Cloud Storage Helpers ───────────────────────────────────────────────────
+async function cloudLoad() {
+  if (!cloudKey) return null;
+  try {
+    const r = await window.storage.get(cloudKey, true);
+    return r ? JSON.parse(r.value) : [];
+  } catch(e) { return null; }
+}
+
+async function cloudSave() {
+  if (!cloudKey) return;
+  try {
+    await window.storage.set(cloudKey, JSON.stringify(sales), true);
+  } catch(e) { console.error('Cloud save failed', e); }
+}
+
+function setStatus(msg, loading=false) {
+  document.getElementById('sync-status').innerHTML =
+    (loading ? '<span class="spinner"></span>' : '') + msg;
+}
+
+async function manualSync() {
+  if (!cloudKey) { showModal(); return; }
+  if (isSyncing) return;
+  isSyncing = true;
+  setStatus('同期中...', true);
+  const remote = await cloudLoad();
+  if (remote !== null) {
+    // Merge: keep items by id, prefer newer (higher id = later addition)
+    const merged = mergeData(sales, remote);
+    sales = merged;
+    await cloudSave();
+  }
+  isSyncing = false;
+  setStatus('☁️ ' + (cloudKey ? '同期済み' : 'ローカル'));
+  initSelects();
+  render();
+}
+
+function mergeData(local, remote) {
+  const map = new Map();
+  [...remote, ...local].forEach(s => map.set(s.id, s));
+  return Array.from(map.values()).sort((a,b) => a.id - b.id);
+}
+
+// ─── Modal ───────────────────────────────────────────────────────────────────
+function showModal() {
+  document.getElementById('cloud-modal').classList.remove('hidden');
+}
+
+async function connectCloud() {
+  const key = document.getElementById('cloud-key-input').value.trim();
+  if (!key || key.length < 3) {
+    showError('3文字以上の合言葉を入力してください');
+    return;
+  }
+  if (/[\s\/\\'"]/g.test(key)) {
+    showError('スペースや記号(/ \\ \' ")は使えません');
+    return;
+  }
+  cloudKey = 'mercari:' + key;
+  localStorage.setItem('mercari_cloud_key', cloudKey);
+  document.getElementById('cloud-modal').classList.add('hidden');
+  setStatus('読み込み中...', true);
+
+  const remote = await cloudLoad();
+  if (remote !== null && remote.length > 0) {
+    sales = mergeData(sales, remote);
+  }
+  await cloudSave();
+  setStatus('☁️ 同期中: ' + key);
+  initSelects();
+  render();
+}
+
+function useLocal() {
+  cloudKey = null;
+  localStorage.removeItem('mercari_cloud_key');
+  document.getElementById('cloud-modal').classList.add('hidden');
+  setStatus('💾 ローカル保存');
+  initSelects();
+  render();
+}
+
+function showError(msg) {
+  const el = document.getElementById('cloud-error');
+  el.textContent = msg;
+  el.style.display = 'block';
+}
+
+// ─── Local Persistence ───────────────────────────────────────────────────────
+function localSave() {
+  localStorage.setItem('mercari_sales', JSON.stringify(sales));
+}
+
+async function save() {
+  localSave();
+  if (cloudKey) await cloudSave();
+  const keyDisplay = cloudKey ? cloudKey.replace('mercari:','') : '';
+  setStatus(cloudKey ? '☁️ 同期済み: ' + keyDisplay : '💾 ローカル保存');
+}
+
+// ─── UI Helpers ──────────────────────────────────────────────────────────────
+function yen(n) { return '¥' + Number(n).toLocaleString('ja-JP'); }
+function escHtml(s) { return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+
+function initSelects() {
+  const years = new Set(sales.map(s => s.year));
+  years.add(today.getFullYear());
+  const sorted = Array.from(years).sort();
+  ['sel-year','f-year','sum-year'].forEach(id => {
+    const el = document.getElementById(id);
+    const cur = el.value;
+    el.innerHTML = sorted.map(y => `<option value="${y}">${y}年</option>`).join('');
+    el.value = (cur && sorted.includes(parseInt(cur))) ? cur : today.getFullYear();
+  });
+}
+
+function getSelected() {
+  return {
+    year: parseInt(document.getElementById('sel-year').value),
+    month: parseInt(document.getElementById('sel-month').value),
+  };
+}
+
+function getFiltered() {
+  const {year, month} = getSelected();
+  return sales.filter(s => s.year === year && s.month === month);
+}
+
+function updatePreview() {
+  const price = parseInt(document.getElementById('f-price').value)||0;
+  const cost = parseInt(document.getElementById('f-cost').value)||0;
+  const shipping = parseInt(document.getElementById('f-shipping').value)||0;
+  const prev = document.getElementById('profit-preview');
+  if (!price) { prev.innerHTML=''; return; }
+  const fee = Math.round(price*FEE_RATE);
+  const profit = price-cost-shipping-fee;
+  const color = profit>=0 ? '#00d68f' : '#ff6b6b';
+  prev.innerHTML = `手数料: ${yen(fee)} ／ 利益: <span style="color:${color}">${yen(profit)}</span>`;
+}
+
+async function handleSubmit() {
+  const name = document.getElementById('f-name').value.trim();
+  const soldPrice = parseInt(document.getElementById('f-price').value)||0;
+  if (!name||!soldPrice) { alert('商品名と売値を入力してください'); return; }
+  const cost = parseInt(document.getElementById('f-cost').value)||0;
+  const shipping = parseInt(document.getElementById('f-shipping').value)||0;
+  const fee = Math.round(soldPrice*FEE_RATE);
+  const profit = soldPrice-cost-shipping-fee;
+  const month = parseInt(document.getElementById('f-month').value);
+  const year = parseInt(document.getElementById('f-year').value);
+
+  if (editId !== null) {
+    sales = sales.map(s => s.id===editId ? {...s,name,soldPrice,cost,shipping,fee,profit,month,year} : s);
+    handleCancel();
+  } else {
+    sales.push({id:Date.now(),name,soldPrice,cost,shipping,fee,profit,month,year});
+    clearForm();
+  }
+  await save();
+  initSelects();
+  render();
+}
+
+function handleCancel() {
+  editId = null;
+  clearForm();
+  const box = document.getElementById('form-box');
+  const title = document.getElementById('form-title');
+  box.classList.remove('editing');
+  title.classList.remove('editing');
+  title.textContent = '＋ 商品を追加';
+  document.getElementById('submit-btn').textContent = '追加する';
+  document.getElementById('cancel-btn').classList.add('hidden');
+}
+
+function clearForm() {
+  ['f-name','f-price','f-cost','f-shipping'].forEach(id => document.getElementById(id).value='');
+  document.getElementById('profit-preview').innerHTML='';
+  document.getElementById('f-month').value = getSelected().month;
+  document.getElementById('f-year').value = today.getFullYear();
+}
+
+function handleEdit(id) {
+  const item = sales.find(s => s.id===id);
+  if (!item) return;
+  editId = id;
+  document.getElementById('f-name').value = item.name;
+  document.getElementById('f-price').value = item.soldPrice;
+  document.getElementById('f-cost').value = item.cost;
+  document.getElementById('f-shipping').value = item.shipping||0;
+  document.getElementById('f-month').value = item.month;
+  document.getElementById('f-year').value = item.year;
+  updatePreview();
+  const box = document.getElementById('form-box');
+  const title = document.getElementById('form-title');
+  box.classList.add('editing');
+  title.classList.add('editing');
+  title.textContent = '✏️ 編集中';
+  document.getElementById('submit-btn').textContent = '更新する';
+  document.getElementById('cancel-btn').classList.remove('hidden');
+  box.scrollIntoView({behavior:'smooth'});
+  switchTab('list');
+}
+
+async function handleDelete(id) {
+  if (!confirm('削除しますか？')) return;
+  sales = sales.filter(s => s.id!==id);
+  await save();
+  render();
+}
+
+function render() {
+  const filtered = getFiltered();
+  document.getElementById('item-count').textContent = filtered.length+'件';
+  const totalSales = filtered.reduce((a,s)=>a+s.soldPrice,0);
+  const totalProfit = filtered.reduce((a,s)=>a+s.profit,0);
+  const totalCost = filtered.reduce((a,s)=>a+s.cost,0);
+  const totalFee = filtered.reduce((a,s)=>a+s.fee,0);
+  const totalShipping = filtered.reduce((a,s)=>a+(s.shipping||0),0);
+  const profitColor = totalProfit>=0?'#00d68f':'#ff6b6b';
+  document.getElementById('cards').innerHTML = `
+    <div class="card"><div class="card-label">売上合計</div><div class="card-value large" style="color:#ff4d6d">${yen(totalSales)}</div></div>
+    <div class="card"><div class="card-label">利益合計</div><div class="card-value large" style="color:${profitColor}">${yen(totalProfit)}</div></div>
+    <div class="card"><div class="card-label">仕入れ合計</div><div class="card-value small" style="color:#aaa">${yen(totalCost)}</div></div>
+    <div class="card"><div class="card-label">手数料合計(10%)</div><div class="card-value small" style="color:#aaa">${yen(totalFee)}</div></div>
+    <div class="card"><div class="card-label">送料合計</div><div class="card-value small" style="color:#aaa">${yen(totalShipping)}</div></div>
+  `;
+  const listEl = document.getElementById('list');
+  const emptyEl = document.getElementById('empty');
+  if (!filtered.length) {
+    listEl.innerHTML=''; emptyEl.classList.remove('hidden');
+  } else {
+    emptyEl.classList.add('hidden');
+    listEl.innerHTML = filtered.map(item => {
+      const pc = item.profit>=0?'profit-pos':'profit-neg';
+      return `<div class="list-item">
+        <div class="item-top">
+          <div class="item-name">${escHtml(item.name)}</div>
+          <div class="item-actions">
+            <button class="icon-btn" style="background:#333" onclick="handleEdit(${item.id})">✏️</button>
+            <button class="icon-btn" style="background:#2a0a0a" onclick="handleDelete(${item.id})">🗑️</button>
+          </div>
+        </div>
+        <div class="item-stats">
+          <div class="stat"><div class="stat-label">売値</div><div class="stat-value">${yen(item.soldPrice)}</div></div>
+          <div class="stat"><div class="stat-label">仕入れ</div><div class="stat-value">${yen(item.cost)}</div></div>
+          <div class="stat"><div class="stat-label">送料</div><div class="stat-value">${yen(item.shipping||0)}</div></div>
+          <div class="stat"><div class="stat-label">手数料</div><div class="stat-value">${yen(item.fee)}</div></div>
+          <div class="stat"><div class="stat-label">利益</div><div class="stat-value ${pc}">${yen(item.profit)}</div></div>
+        </div>
+      </div>`;
+    }).join('');
+  }
+}
+
+function renderSummary() {
+  const year = parseInt(document.getElementById('sum-year').value);
+  const {month:selMonth} = getSelected();
+  const monthly = MONTHS.map((label,i) => {
+    const m = i+1;
+    const items = sales.filter(s=>s.month===m&&s.year===year);
+    return {label, month:m, profit:items.reduce((a,s)=>a+s.profit,0), revenue:items.reduce((a,s)=>a+s.soldPrice,0), count:items.length};
+  });
+  const maxProfit = Math.max(...monthly.map(m=>m.profit),1);
+  document.getElementById('chart').innerHTML = monthly.map(m => {
+    const h = m.profit>0 ? Math.round((m.profit/maxProfit)*100):2;
+    const isSel = m.month===selMonth;
+    const barBg = isSel?'linear-gradient(180deg,#ff4d6d,#e8003d)':m.profit>0?'#00d68f44':'#2a2a2a';
+    const border = isSel?'1px solid #ff4d6d':'none';
+    const valColor = m.profit>0?'#00d68f':'#444';
+    const nameColor = isSel?'#ff4d6d':'#555';
+    const shortVal = m.profit>0?yen(m.profit).replace('¥','').replace(/,(\d{3})$/,'k'):'';
+    return `<div class="bar-col" onclick="jumpToMonth(${m.month})">
+      <div class="bar-val" style="color:${valColor}">${shortVal}</div>
+      <div class="bar" style="height:${h}px;background:${barBg};border:${border}"></div>
+      <div class="bar-name" style="color:${nameColor}">${m.label.replace('月','')}</div>
+    </div>`;
+  }).join('');
+  document.getElementById('sum-tbody').innerHTML = monthly.map(m => {
+    const isSel = m.month===selMonth;
+    const rowBg = isSel?'#1e0810':'transparent';
+    const nameColor = isSel?'#ff4d6d':'#f0f0f0';
+    const fw = isSel?'700':'400';
+    const pc = m.profit>0?'#00d68f':m.profit<0?'#ff6b6b':'#555';
+    return `<tr style="background:${rowBg}" onclick="jumpToMonth(${m.month})">
+      <td style="color:${nameColor};font-weight:${fw}">${m.label}</td>
+      <td style="color:#888">${m.count}</td>
+      <td>${m.revenue>0?yen(m.revenue):'-'}</td>
+      <td style="color:${pc};font-weight:700">${m.profit!==0?yen(m.profit):'-'}</td>
+    </tr>`;
+  }).join('');
+}
+
+function jumpToMonth(month) {
+  document.getElementById('sel-month').value = month;
+  switchTab('list');
+}
+
+function switchTab(tab) {
+  document.getElementById('tab-list').classList.toggle('hidden', tab!=='list');
+  document.getElementById('tab-summary').classList.toggle('hidden', tab!=='summary');
+  document.querySelectorAll('.tab-btn').forEach((btn,i) => {
+    btn.classList.toggle('active', (i===0&&tab==='list')||(i===1&&tab==='summary'));
+  });
+  if (tab==='summary') {
+    document.getElementById('sum-year').value = document.getElementById('sel-year').value;
+    renderSummary();
+  }
+}
+
+// ─── Init ────────────────────────────────────────────────────────────────────
+async function init() {
+  // Load local data first
+  const local = JSON.parse(localStorage.getItem('mercari_sales')||'[]');
+  sales = local;
+
+  const savedKey = localStorage.getItem('mercari_cloud_key');
+  if (savedKey) {
+    // Already configured → auto sync
+    cloudKey = savedKey;
+    document.getElementById('cloud-modal').classList.add('hidden');
+    setStatus('同期中...', true);
+    const remote = await cloudLoad();
+    if (remote !== null) {
+      sales = mergeData(sales, remote);
+      await cloudSave();
+    }
+    const keyDisplay = savedKey.replace('mercari:','');
+    setStatus('☁️ 同期済み: ' + keyDisplay);
+  } else {
+    // Show setup modal
+    setStatus('未設定');
+  }
+  initSelects();
+  document.getElementById('sel-month').value = today.getMonth()+1;
+  document.getElementById('f-month').value = today.getMonth()+1;
+  render();
+}
+
+init();
+</script>
+</body>
+</html>
